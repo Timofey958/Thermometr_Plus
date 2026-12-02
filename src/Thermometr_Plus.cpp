@@ -23,7 +23,7 @@ int brightness = 255; // яркость
 
 bool errorScreen = false; // флажок экрана ошибки
 
-String temperature_unit = "C"; // буковка ед. измерения
+char temperature_unit = 'C'; // буковка ед. измерения
 bool temperature_unit_flag = 0; // настраивает ед. измерения
 
 LiquidCrystal lcd(8, 9, 4, 5, 6 , 7); // такие пины т.к. работает на lcd шилде
@@ -51,6 +51,35 @@ byte humidity_symbol[] = { // значок влажности
   B01110
 };
 
+void buttons() {
+  int buttons = analogRead(BUTTONS_PIN);
+
+  if (buttons > 10 && buttons < 110) currentButton = 1; // обработка кнопок
+  else if (buttons > 200 && buttons < 265) currentButton = 2;
+  else if (buttons > 640 && buttons < 650) currentButton = 3;
+  else currentButton = -1;
+
+  if (currentButton != -1 && currentButton != lastButton) { // регулировка яркости
+    if (currentButton == 1) brightness += 10;
+    if (currentButton == 2) brightness -= 10;
+    if (currentButton == 3) {
+
+      if (temperature_unit_flag == 0) {
+        temperature_unit = 'F';
+        temperature_unit_flag = 1;
+
+    } else if (temperature_unit_flag == 1) {
+        temperature_unit = 'C';
+        temperature_unit_flag = 0;
+      }
+    }
+  } lastButton = currentButton;
+
+  if (brightness > 255) brightness = 255; // чтобы число не ушло в плюс или минус
+  if (brightness < 5) brightness = 0; // я бы мог использовать constrain, но тогда экран моргать будет при достижении лимитов
+  analogWrite(BRIGHTNESS_PIN, brightness);
+}
+
 void setup() {
   Serial.begin(9600); // для отладки
 
@@ -76,13 +105,11 @@ void setup() {
 }
 
 void loop() {
-  int buttons = analogRead(BUTTONS_PIN);
-
+  float temperature = dht.readTemperature(temperature_unit_flag);
+  float humidity = dht.readHumidity();
+  
   if (millis() - timer >= UPDATE_TIME) { // проверка по времени (вместо delay())
     timer = millis();
-
-    float temperature = dht.readTemperature(temperature_unit_flag);
-    float humidity = dht.readHumidity();
     
     if (isnan(humidity) || isnan(temperature)) {
       if (!errorScreen) { // эта проверка нужна, чтобы экран при ошибке не мигал
@@ -112,32 +139,6 @@ void loop() {
     lcd.print(humidity);
     lcd.print("%");
     }
-  } if (buttons > 10 && buttons < 110) currentButton = 1; // обработка кнопок
-  else if (buttons > 200 && buttons < 265) currentButton = 2;
-  else if (buttons > 640 && buttons < 650) currentButton = 3;
-  else currentButton = -1;
-
-  if (currentButton != -1 && currentButton != lastButton) { // регулировка яркости
-    if (currentButton == 1) brightness += 10;
-    if (currentButton == 2) brightness -= 10;
-    if (currentButton == 3) {
-
-      if (temperature_unit_flag == 0) {
-        temperature_unit = "F";
-        temperature_unit_flag = 1;
-
-    } else if (temperature_unit_flag == 1) {
-        temperature_unit = "C";
-        temperature_unit_flag = 0;
-      }
-    }
-  } lastButton = currentButton;
-
-  if (brightness > 255) brightness = 255; // чтобы число не ушло в плюс или минус
-  if (brightness < 5) brightness = 0; // я бы мог использовать constrain, но тогда экран моргать будет при достижении лимитов
-
-
-
-  analogWrite(BRIGHTNESS_PIN, brightness);
-  // Serial.println(buttons);
+    buttons();
+  } // Serial.println(buttons);
 }
